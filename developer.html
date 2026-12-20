@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111827"><title>Developer Console | Exambrow Bismillah</title>
+<style>
+:root{font-family:Inter,system-ui,Segoe UI,Arial,sans-serif;color:#0f172a;background:#f1f5f9}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 10% 10%,#312e8140,transparent 35%),linear-gradient(135deg,#0f172a,#1e1b4b 55%,#164e63)}
+main{width:min(960px,calc(100% - 28px));margin:32px auto}.card{background:#fff;border:1px solid #dbeafe;border-radius:22px;padding:24px;box-shadow:0 24px 65px #02061766;margin-bottom:16px}
+header{color:#fff;margin:0 0 18px}header h1{font-size:clamp(24px,4vw,34px);margin:0 0 6px}header p{margin:0;color:#cbd5e1}
+h2{margin:0 0 14px;color:#1e1b4b}.muted{color:#64748b;line-height:1.55}
+label{display:block;font-weight:800;font-size:13px;margin:12px 0 6px}
+input{width:100%;padding:13px;border:1px solid #cbd5e1;border-radius:11px;font:inherit}
+button{border:0;border-radius:11px;padding:12px 16px;font-weight:800;font:inherit;cursor:pointer}
+.primary{background:linear-gradient(120deg,#2563eb,#4f46e5);color:white}.secondary{background:#e2e8f0;color:#1e293b}.danger{background:#fee2e2;color:#991b1b}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.row>*{flex:1}.hidden{display:none!important}
+.statgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.stat{background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:14px}.stat small{display:block;color:#64748b;font-weight:700}.stat strong{display:block;margin-top:6px;font-size:18px;overflow-wrap:anywhere}
+.notice{padding:12px 14px;border-radius:12px;background:#fffbeb;border:1px solid #fcd34d;color:#854d0e;line-height:1.5}
+.msg{margin-top:12px;padding:10px;border-radius:10px;background:#eff6ff;color:#1e40af;white-space:pre-wrap}
+.code{font:900 19px/1.5 ui-monospace,Consolas,monospace;letter-spacing:1.5px;overflow-wrap:anywhere;background:#f1f5f9;border:1px dashed #64748b;padding:14px;border-radius:12px}
+footer{color:#cbd5e1;text-align:center;font-size:12px;padding:12px}
+@media(max-width:560px){.card{padding:18px}main{margin:18px auto}}
+</style></head>
+<body><main>
+<header><h1>🛠️ Exambrow Bismillah</h1><p>Developer Console · Pengelolaan lisensi dan distribusi instalasi</p></header>
+<section class="card" id="loginCard">
+<h2>Autentikasi Pengembang</h2><p class="muted">Area ini khusus developer/pemilik produk. Akun Admin Sekolah tidak dapat digunakan untuk masuk.</p>
+<label for="devPass">Password Developer</label><input id="devPass" type="password" autocomplete="current-password" placeholder="Masukkan password developer">
+<div class="row" style="margin-top:14px"><button class="primary" onclick="loginDev()">Masuk Console</button><button class="secondary" onclick="location.href='./?page=siswa'">Portal Siswa</button></div><div id="loginMsg" class="msg hidden"></div>
+</section>
+<section class="hidden" id="dashboard">
+<div class="card"><div class="row"><h2 style="flex:2">Ringkasan Instalasi</h2><button class="secondary" onclick="refreshDash()">↻ Perbarui</button><button class="danger" onclick="logoutDev()">Keluar</button></div>
+<div class="statgrid" id="stats"></div></div>
+<div class="card"><h2>Penerbitan Kode Lisensi</h2><p class="muted">Buat kode aktivasi untuk email pembeli. Bagikan kode secara pribadi kepada pelanggan.</p>
+<label>Email pembeli</label><input id="buyerEmail" type="email" placeholder="nama@email.com">
+<label>Masa berlaku (hari)</label><input id="days" type="number" min="1" max="3650" value="365">
+<button class="primary" style="margin-top:14px;width:100%" onclick="generateCode()">Buat Kode Lisensi</button>
+<div id="generated" class="hidden" style="margin-top:14px"><div class="code" id="licenseCode"></div><button class="secondary" style="margin-top:10px" onclick="copyCode()">Salin Kode</button></div>
+<div id="genMsg" class="msg hidden"></div></div>
+<div class="card"><h2>Password Informasi Masa Berlaku</h2>
+<p class="muted">Atur satu password khusus untuk membuka menu “Informasi Masa Berlaku” pada Panel Admin. Sistem penerbitan dan pemeriksaan kode aktivasi kembali menggunakan satu kunci lisensi asli yang sudah tertanam pada Code.gs (LICENSE_SECRET).</p>
+<label>Password Informasi Masa Berlaku (minimal 12 karakter)</label><input id="infoGatePassword" type="password" autocomplete="new-password" placeholder="Buat / ganti password khusus">
+<div class="notice" style="margin-top:12px">Jangan mengubah LICENSE_SECRET pada Code.gs setelah kode aktivasi diterbitkan. Jika kunci tersebut diganti, kode aktivasi lama tidak akan cocok lagi.</div>
+<button class="primary" style="margin-top:14px;width:100%" onclick="saveSecuritySettings()">Simpan Password</button>
+<div id="securityMsg" class="msg hidden"></div>
+</div>
+<div class="card"><h2>Informasi Produk & Lisensi</h2><div id="licenseDetail" class="muted">Memuat...</div><div class="notice" style="margin-top:14px">Catatan: pengelolaan lisensi pada console ini memengaruhi instalasi Apps Script yang sedang dibuka. Setiap pelanggan sebaiknya memperoleh salinan proyek dan Spreadsheet sendiri, bukan memakai satu database bersama.</div></div>
+</section><footer>Exambrow Bismillah · Developer access only</footer></main>
+<script>
+// Isi dengan URL Cloudflare Worker yang sama dengan konfigurasi index.html.
+const API_PROXY_URL = 'https://aexam.madani-stb.workers.dev/';
+let devToken='',lastCode='';
+function apiCall(action,args){
+  if(!/^https:\/\//i.test(API_PROXY_URL)||API_PROXY_URL.includes('ISI_URL_')) return Promise.reject(new Error('URL Cloudflare Worker belum diatur.'));
+  return fetch(API_PROXY_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,args:args||[]})})
+    .then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})
+    .then(r=>{if(!r||!r.ok)throw new Error((r&&r.message)||'Respons server tidak valid.');return r.data;});
+}
+function showMsg(id,t){const e=document.getElementById(id);e.textContent=t;e.classList.remove('hidden')}
+function loginDev(){const p=document.getElementById('devPass').value;if(!p)return showMsg('loginMsg','Masukkan password Developer.');
+apiCall('developerLogin',[p]).then(r=>{if(!r||!r.ok)return showMsg('loginMsg',(r&&r.message)||'Login gagal.');devToken=r.token;document.getElementById('loginCard').classList.add('hidden');document.getElementById('dashboard').classList.remove('hidden');refreshDash()}).catch(e=>showMsg('loginMsg',e.message||String(e)))}
+function refreshDash(){apiCall('developerDashboard',[devToken]).then(r=>{if(!r||!r.ok){alert((r&&r.message)||'Sesi berakhir');return logoutDev(false)}
+document.getElementById('stats').innerHTML='<div class="stat"><small>Nama Produk</small><strong>'+esc(r.appName)+'</strong></div><div class="stat"><small>Paket</small><strong>'+esc(r.packageName)+'</strong></div><div class="stat"><small>Sekolah pada instalasi</small><strong>'+esc(r.schoolName)+'</strong></div><div class="stat"><small>Mode Penjualan</small><strong>'+(r.sellerMode?'Aktif':'Nonaktif')+'</strong></div><div class="stat"><small>Password Info Masa Berlaku</small><strong>'+(r.securityConfigured?'Terkonfigurasi':'Belum diatur')+'</strong></div>';
+const l=r.license||{};document.getElementById('licenseDetail').innerHTML='<b>Email pelanggan:</b> '+esc(l.buyerEmail||'-')+'<br><b>Status:</b> '+esc(l.statusLabel||l.status||'-')+'<br><b>Mulai:</b> '+esc(l.startDate||l.startIso||'-')+'<br><b>Berakhir:</b> '+esc(l.endDate||l.endIso||'-')+'<br><b>Spreadsheet:</b> '+(r.spreadsheetConfigured?'Terkonfigurasi':'Belum dikonfigurasi')}).catch(e=>showMsg('loginMsg',e.message||String(e)))}
+function saveSecuritySettings(){
+const p=document.getElementById('infoGatePassword').value;
+if(!p)return showMsg('securityMsg','Masukkan password Informasi Masa Berlaku.');
+apiCall('developerSaveSecuritySettings',[devToken,p]).then(r=>{
+if(!r||!r.ok)return showMsg('securityMsg',(r&&r.message)||'Gagal menyimpan password.');
+document.getElementById('infoGatePassword').value='';showMsg('securityMsg',r.message||'Password berhasil disimpan.');refreshDash();
+}).catch(e=>showMsg('securityMsg',e.message||String(e)));
+}
+function generateCode(){const email=document.getElementById('buyerEmail').value.trim(),days=document.getElementById('days').value;
+apiCall('developerGenerateLicense',[devToken,email,days]).then(r=>{if(!r||!r.ok)return showMsg('genMsg',(r&&r.message)||'Gagal membuat lisensi.');lastCode=r.code;document.getElementById('licenseCode').textContent=r.code;document.getElementById('generated').classList.remove('hidden');showMsg('genMsg','Kode berhasil dibuat untuk '+r.email+' · '+r.days+' hari.')}).catch(e=>showMsg('genMsg',e.message||String(e)))}
+function copyCode(){if(!lastCode)return;navigator.clipboard.writeText(lastCode).then(()=>showMsg('genMsg','Kode berhasil disalin.')).catch(()=>showMsg('genMsg','Salin kode secara manual.'))}
+function logoutDev(revoke=true){if(revoke&&devToken)apiCall('developerLogout',[devToken]).catch(()=>{});devToken='';document.getElementById('dashboard').classList.add('hidden');document.getElementById('loginCard').classList.remove('hidden');document.getElementById('devPass').value=''}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+</script></body></html>
